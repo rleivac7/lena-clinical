@@ -3,6 +3,7 @@ import PatientForm from "./PatientForm";
 import PatientSearch from "./PatientSearch";
 
 
+
 type HumanName = {
   family?: string;
   given?: string[];
@@ -27,11 +28,13 @@ type PatientBundle = {
 };
 
 async function getPatients(name?: string): Promise<PatientBundle> {
-  const url = new URL("http://localhost:8080/fhir/Patient");
+  const FHIR_BASE_URL =
+  process.env.FHIR_BASE_URL ?? "http://localhost:8080/fhir";
 
   if (name?.trim()) {
     url.searchParams.set("name", name.trim());
   }
+  const url = new URL(`${FHIR_BASE_URL}/Patient`);
 
   const response = await fetch(url.toString(), {
     headers: {
