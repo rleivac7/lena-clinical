@@ -1,57 +1,130 @@
-const FHIR_BASE_URL = "http://localhost:8080/fhir";
+import { NextRequest, NextResponse } from "next/server";
 
-export async function GET(request: Request) {
-  const requestUrl = new URL(request.url);
-  const patient = requestUrl.searchParams.get("patient");
+const FHIR_BASE_URL =
+  process.env.FHIR_BASE_URL ?? "http://localhost:8080/fhir";
 
-  const fhirUrl = new URL(`${FHIR_BASE_URL}/Observation`);
+export async function GET(request: NextRequest) {
+  try {
+    const searchParams = request.nextUrl.searchParams;
+    const url = new URL(`${FHIR_BASE_URL}/Observation`);
 
-  if (patient) {
-    fhirUrl.searchParams.set("patient", patient);
-    fhirUrl.searchParams.set("category", "vital-signs");
-    fhirUrl.searchParams.set("_sort", "-date");
-  }
+    searchParams.forEach((value, key) => {
+      url.searchParams.append(key, value);
+    });
 
-  const response = await fetch(fhirUrl.toString(), {
-    headers: {
-      Accept: "application/fhir+json",
-    },
-    cache: "no-store",
-  });
+    const response = await fetch(url.toString(), {
+      headers: {
+        Accept: "application/fhir+json",
+      },
+      cache: "no-store",
+    });
 
-  const data = await response.json();
+    const responseText = await response.text();
 
-  return Response.json(data, {
-    status: response.status,
-  });
-}
+    if (!responseText) {
+      return NextResponse.json(
+        {
+          error: `El servidor FHIR respondió sin contenido. HTTP ${response.status}`,
+        },
+        {
+          status: response.ok ? 502 : response.status,
+        },
+      );
+    }
 
-export async function POST(request: Request) {
-  const observation = await request.json();
+    let data: unknown;
 
-  if (observation.resourceType !== "Observation") {
-    return Response.json(
+    try {
+      data = JSON.parse(responseText);
+    } catch {
+      return NextResponse.json(
+        {
+          error: "El servidor FHIR devolvió una respuesta que no es JSON.",
+          details: responseText.slice(0, 300),
+        },
+        {
+          status: response.ok ? 502 : response.status,
+        },
+      );
+    }
+
+    return NextResponse.json(data, {
+      status: response.status,
+    });
+  } catch (error) {
+    return NextResponse.json(
       {
-        error: "El recurso enviado debe ser de tipo Observation.",
+        error:
+          error instanceof Error
+            ? error.message
+            : "No fue posible consultar las observaciones.",
       },
       {
-        status: 400,
+        status: 500,
       },
     );
   }
+}
 
-  const response = await fetch(`${FHIR_BASE_URL}/Observation`, {
-    method: "POST",
-    headers: {
-      Accept: "application/fhir+json",
-      "Content-Type": "application/fhir+json",
-    },
-    body: JSON.stringify(observation),
-  });
+export async function POST(request: NextRequest) {
+  try {
+    const observation = await request.json();
 
-  const data = await response.json();
+    const response = await fetch(
+      `${FHIR_BASE_URL}/Observation`,
+      {
+        method: "POST",
+        headers: {
+          Accept: "application/fhir+json",
+          "Content-Type": "application/fhir+json",
+        },
+        body: JSON.stringify(observation),
+      },
+    );
 
-  return Response.json(data, {
-    status: response.status,
-  });
+    const responseText = await response.text();
+
+    if (!responseText) {
+      return NextResponse.json(
+        {
+          error: `El servidor FHIR respondió sin contenido. HTTP ${response.status}`,
+        },
+        {
+          status: response.ok ? 502 : response.status,
+        },
+      );
+    }
+
+    let data: unknown;
+
+    try {
+      data = JSON.parse(responseText);
+    } catch {
+      return NextResponse.json(
+        {
+          error: "El servidor FHIR devolvió una respuesta que no es JSON.",
+          details: responseText.slice(0, 300),
+        },
+        {
+          status: response.ok ? 502 : response.status,
+        },
+      );
+    }
+
+    return NextResponse.json(data, {
+      status: response.status,
+    });
+  } catch (error) {
+    return NextResponse.json(
+      {
+        error:
+          error instanceof Error
+            ? error.message
+            : "No fue posible registrar la observación.",
+      },
+      {
+        status: 500,
+      },
+    );
+  }
 }
