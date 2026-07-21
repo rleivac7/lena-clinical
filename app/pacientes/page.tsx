@@ -27,14 +27,18 @@ type PatientBundle = {
   entry?: BundleEntry[];
 };
 
-async function getPatients(name?: string): Promise<PatientBundle> {
+async function getPatients(
+  name?: string,
+): Promise<PatientBundle> {
   const FHIR_BASE_URL =
-  process.env.FHIR_BASE_URL ?? "http://localhost:8080/fhir";
+    process.env.FHIR_BASE_URL ??
+    "http://localhost:8080/fhir";
+
+  const url = new URL(`${FHIR_BASE_URL}/Patient`);
 
   if (name?.trim()) {
     url.searchParams.set("name", name.trim());
   }
-  const url = new URL(`${FHIR_BASE_URL}/Patient`);
 
   const response = await fetch(url.toString(), {
     headers: {
@@ -44,7 +48,9 @@ async function getPatients(name?: string): Promise<PatientBundle> {
   });
 
   if (!response.ok) {
-    throw new Error(`FHIR respondió con HTTP ${response.status}`);
+    throw new Error(
+      `FHIR respondió con HTTP ${response.status}`,
+    );
   }
 
   return response.json();
